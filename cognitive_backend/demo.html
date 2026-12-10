@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Civilization · Local test console</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #101512;
+      color: #e8eee8;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --panel: #18211c;
+      --panel-border: #29372e;
+      --muted: #9aab9e;
+      --accent: #b6ef86;
+      --accent-dark: #233624;
+      --warn: #f0c579;
+      --danger: #ef9b8c;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; }
+    main { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 34px 0 56px; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 26px; }
+    .eyebrow { color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.05; letter-spacing: -.045em; margin: 8px 0 10px; }
+    h2 { font-size: 16px; margin: 0; letter-spacing: -.01em; }
+    p { color: var(--muted); line-height: 1.55; margin: 0; }
+    .header-copy { max-width: 670px; }
+    .status { display: flex; align-items: center; gap: 9px; border: 1px solid var(--panel-border); border-radius: 999px; padding: 10px 14px; white-space: nowrap; color: var(--muted); font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 12px currentColor; }
+    .dot.online { background: var(--accent); }
+    .grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr); gap: 16px; align-items: start; }
+    .stack { display: grid; gap: 16px; }
+    .panel { background: var(--panel); border: 1px solid var(--panel-border); border-radius: 16px; padding: 20px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+    .panel-head p { font-size: 12px; margin-top: 5px; }
+    .tag { border: 1px solid #405543; background: #202c23; color: var(--accent); border-radius: 999px; padding: 5px 9px; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    label { display: grid; gap: 7px; color: var(--muted); font-size: 12px; }
+    input, select, textarea { width: 100%; border: 1px solid #344239; background: #111914; color: #e8eee8; border-radius: 9px; padding: 10px 11px; font: inherit; outline: none; }
+    input:focus, select:focus, textarea:focus { border-color: #9cce78; box-shadow: 0 0 0 3px #9cce781c; }
+    input[type="range"] { padding: 0; accent-color: var(--accent); }
+    .range-row { display: flex; align-items: center; gap: 10px; }
+    output { color: var(--accent); font-variant-numeric: tabular-nums; min-width: 26px; text-align: right; }
+    .actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
+    button { border: 1px solid #405543; background: #243126; color: #e8eee8; border-radius: 9px; padding: 10px 13px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; transition: background .15s, transform .15s; }
+    button:hover { background: #304333; transform: translateY(-1px); }
+    button:disabled { opacity: .55; cursor: wait; transform: none; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #152014; }
+    button.primary:hover { background: #c9f8a3; }
+    button.danger { color: #ffd2cb; border-color: #78463f; background: #3a2421; }
+    button.small { padding: 7px 9px; font-size: 11px; }
+    .divider { height: 1px; background: var(--panel-border); margin: 17px 0; }
+    .result { min-height: 170px; max-height: 340px; overflow: auto; margin: 0; padding: 14px; border: 1px solid #25332a; background: #111914; border-radius: 10px; color: #c9d9cc; font: 11px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .notice { min-height: 18px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+    .notice.error { color: var(--danger); }
+    .notice.success { color: var(--accent); }
+    .list { display: grid; gap: 8px; }
+    .list-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 11px 12px; background: #131b16; border: 1px solid #26342b; border-radius: 10px; }
+    .list-item strong { display: block; font-size: 12px; margin-bottom: 4px; }
+    .list-item span { display: block; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .empty { color: var(--muted); font-size: 12px; padding: 12px 0; }
+    .mini-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 15px; }
+    .metric { padding: 12px; border-radius: 10px; background: #131b16; border: 1px solid #26342b; }
+    .metric span { display: block; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+    .metric strong { display: block; font-size: 18px; margin-top: 5px; font-variant-numeric: tabular-nums; }
+    .footer { margin-top: 17px; color: #77877b; font-size: 11px; }
+    .inline { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    @media (max-width: 760px) {
+      main { width: min(100% - 22px, 600px); padding-top: 22px; }
+      header { display: grid; }
+      .grid { grid-template-columns: 1fr; }
+      .fields { grid-template-columns: 1fr; }
+      .status { width: fit-content; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="header-copy">
+        <div class="eyebrow">Local simulation console</div>
+        <h1>AI Civilization</h1>
+        <p>Exercise villager decisions, learning, trust, gossip, crises, and charter votes. This console talks only to the local backend.</p>
+      </div>
+      <div class="status"><span id="api-dot" class="dot"></span><span id="api-status">Checking backend…</span></div>
+    </header>
+
+    <div class="grid">
+      <div class="stack">
+        <section class="panel">
+          <div class="panel-head">
+            <div><h2>Decision lab</h2><p>Send a world snapshot and inspect the validated response.</p></div>
+            <span class="tag">Q-learning + Ollama</span>
+          </div>
+          <div class="fields">
+            <label>Villager
+              <select id="agent">
+                <option value="villager_01">Maren · farmer</option>
+                <option value="villager_02">Kael · gatherer</option>
+                <option value="villager_03">Sera · builder</option>
+                <option value="villager_04">Oren · trader</option>
+                <option value="villager_05">Lio · farmer</option>
+                <option value="villager_06">Tamsin · craftsperson</option>
+                <option value="villager_07">Niko · gatherer</option>
+                <option value="villager_08">Veya · builder</option>
+              </select>
+            </label>
+            <label>Simulation tier
+              <select id="lod">
+                <option value="ACTIVE_CAMERA">Active camera · LLM if available</option>
+                <option value="BACKGROUND">Background · local softmax</option>
+              </select>
+            </label>
+            <label>Hunger <div class="range-row"><input id="hunger" type="range" min="0" max="100" value="65"><output id="hunger-value">65</output></div></label>
+            <label>Energy <div class="range-row"><input id="energy" type="range" min="0" max="100" value="75"><output id="energy-value">75</output></div></label>
+            <label>Town food <input id="food" type="number" min="0" value="8"></label>
+            <label>Town wood <input id="wood" type="number" min="0" value="34"></label>
+            <label>Nearby agent
+              <select id="neighbor">
+                <option value="">No one nearby</option>
+                <option value="villager_02">Kael</option>
+                <option value="villager_03">Sera</option>
+                <option value="villager_04">Oren</option>
+                <option value="villager_05">Lio</option>
+                <option value="villager_06">Tamsin</option>
+                <option value="villager_07">Niko</option>
+                <option value="villager_08">Veya</option>
+              </select>
+            </label>
+            <label>Decision trigger
+              <select id="trigger">
+                <option value="scheduled">Scheduled</option>
+                <option value="task_completed">Task completed</option>
+                <option value="need_threshold">Need threshold</option>
+                <option value="social_encounter">Social encounter</option>
+                <option value="witnessed_event">Witnessed event</option>
+              </select>
+            </label>
+          </div>
+          <div class="actions">
+            <button id="decide" class="primary">Ask for a decision</button>
+            <button id="success">Report last action succeeded</button>
+            <button id="failure">Report last action failed</button>
+            <button id="inspect" class="small">Inspect villager</button>
+          </div>
+          <div id="decision-notice" class="notice" role="status"></div>
+          <pre id="decision-result" class="result">Decision output will appear here.</pre>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div><h2>Social events & crises</h2><p>Generate persistent trust updates and emergent law proposals.</p></div>
+            <span class="tag">SQLite-backed</span>
+          </div>
+          <div class="fields">
+            <label>Observer
+              <select id="observer"></select>
+            </label>
+            <label>Target
+              <select id="target"></select>
+            </label>
+          </div>
+          <div class="actions">
+            <button id="theft" class="danger">Record witnessed theft</button>
+            <button id="fair-trade">Record fair trade</button>
+            <button id="gossip">Share gossip</button>
+            <button id="famine" class="danger">Record empty granary</button>
+          </div>
+          <div id="event-notice" class="notice" role="status"></div>
+          <pre id="event-result" class="result">Event results will appear here.</pre>
+        </section>
+      </div>
+
+      <aside class="stack">
+        <section class="panel">
+          <div class="panel-head">
+            <div><h2>Town charter</h2><p>Proposals activate after a majority of villager votes.</p></div>
+            <button id="refresh-laws" class="small">Refresh</button>
+          </div>
+          <div id="charter-list" class="list"><div class="empty">Loading proposals…</div></div>
+          <div class="divider"></div>
+          <label>Propose a law
+            <textarea id="law-text" rows="3" maxlength="500" placeholder="Example: Ration food equally during famine."></textarea>
+          </label>
+          <div class="actions"><button id="propose-law" class="primary">Submit proposal</button></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div><h2>Runtime status</h2><p>Local backend and optional model connection.</p></div>
+          </div>
+          <div class="mini-grid">
+            <div class="metric"><span>API</span><strong id="metric-api">—</strong></div>
+            <div class="metric"><span>Ollama</span><strong id="metric-ollama">—</strong></div>
+            <div class="metric"><span>Model</span><strong id="metric-model" style="font-size:12px">—</strong></div>
+            <div class="metric"><span>Context</span><strong id="metric-context">—</strong></div>
+          </div>
+          <div class="actions"><button id="refresh-health" class="small">Refresh status</button></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div><h2>Agent snapshot</h2><p>Persistent beliefs, skills, memories, and learned values.</p></div>
+          </div>
+          <pre id="agent-result" class="result">Choose Inspect villager to load a snapshot.</pre>
+        </section>
+      </aside>
+    </div>
+    <div class="footer">Local-only demo · No Ollama model is required for background decisions or API testing.</div>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const names = {
+      villager_01: "Maren", villager_02: "Kael", villager_03: "Sera", villager_04: "Oren",
+      villager_05: "Lio", villager_06: "Tamsin", villager_07: "Niko", villager_08: "Veya"
+    };
+    let lastAction = null;
+    let lastOutcome = null;
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        ...options,
+        headers: {"Content-Type": "application/json", ...(options.headers || {})}
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || `Request failed (${response.status})`);
+      return payload;
+    }
+
+    function showNotice(id, message, kind = "") {
+      const node = $(id);
+      node.textContent = message;
+      node.className = `notice ${kind}`;
+    }
+
+    function randomEventId(prefix) {
+      const suffix = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      return `${prefix}-${suffix}`;
+    }
+
+    function populatePeople() {
+      for (const id of ["observer", "target"]) {
+        const select = $(id);
+        const selected = id === "observer" ? "villager_01" : "villager_02";
+        select.replaceChildren(...Object.entries(names).map(([value, name]) => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = name;
+          option.selected = value === selected;
+          return option;
+        }));
+      }
+    }
+
+    async function refreshHealth() {
+      try {
+        const result = await api("/health");
+        $("api-dot").classList.add("online");
+        $("api-status").textContent = "Backend online";
+        $("metric-api").textContent = "Online";
+        $("metric-ollama").textContent = result.ollama_configured ? "Ready" : "Offline";
+        $("metric-ollama").style.color = result.ollama_configured ? "var(--accent)" : "var(--warn)";
+        $("metric-model").textContent = result.active_model;
+        $("metric-context").textContent = `${result.max_context_tokens} tokens`;
+      } catch (error) {
+        $("api-dot").classList.remove("online");
+        $("api-status").textContent = "Backend unavailable";
+        $("metric-api").textContent = "Offline";
+        showNotice("decision-notice", error.message, "error");
+      }
+    }
+
+    async function refreshCharter() {
+      try {
+        const charter = await api("/town/charter");
+        const container = $("charter-list");
+        container.replaceChildren();
+        if (!charter.laws.length) {
+          container.innerHTML = '<div class="empty">No proposals yet. Generate theft/famine events or submit one below.</div>';
+          return;
+        }
+        for (const law of charter.laws) {
+          const row = document.createElement("div");
+          row.className = "list-item";
+          const text = document.createElement("div");
+          const title = document.createElement("strong");
+          title.textContent = law.title;
+          const details = document.createElement("span");
+          details.textContent = `${law.rule_text} · ${law.votes_for} yes / ${law.votes_against} no`;
+          const state = document.createElement("span");
+          state.textContent = law.active ? "Active" : `Proposed by ${law.proposed_by}`;
+          text.append(title, details, state);
+          row.append(text);
+          if (!law.active) {
+            const vote = document.createElement("button");
+            vote.className = "small";
+            vote.textContent = "Vote yes";
+            vote.addEventListener("click", async () => {
+              try {
+                await api(`/town/charter/${law.law_id}/vote?voter_id=${encodeURIComponent($("agent").value)}&approve=true`, {method: "POST"});
+                await refreshCharter();
+              } catch (error) {
+                showNotice("event-notice", error.message, "error");
+              }
+            });
+            row.append(vote);
+          }
+          container.append(row);
+        }
+      } catch (error) {
+        $("charter-list").textContent = error.message;
+      }
+    }
+
+    async function inspectAgent() {
+      const id = $("agent").value;
+      try {
+        const result = await api(`/agent/${encodeURIComponent(id)}`);
+        $("agent-result").textContent = JSON.stringify(result, null, 2);
+      } catch (error) {
+        $("agent-result").textContent = error.message;
+      }
+    }
+
+    $("hunger").addEventListener("input", () => $("hunger-value").value = $("hunger").value);
+    $("energy").addEventListener("input", () => $("energy-value").value = $("energy").value);
+
+    $("decide").addEventListener("click", async () => {
+      const id = $("agent").value;
+      const neighborId = $("neighbor").value;
+      const profile = await api(`/agent/${encodeURIComponent(id)}`).catch(() => ({skills: {}}));
+      const neighborProfile = neighborId && neighborId !== id
+        ? await api(`/agent/${encodeURIComponent(neighborId)}`).catch(() => ({skills: {}}))
+        : {skills: {}};
+      const nearbyAgents = neighborId && neighborId !== id
+        ? [{
+            id: neighborId,
+            name: names[neighborId],
+            dist: 3,
+            trust: 0,
+            skills: Object.fromEntries(Object.entries(neighborProfile.skills || {}).map(([skill, record]) => [skill, record.proficiency]))
+          }]
+        : [];
+      const state = {
+        agent_id: id,
+        name: names[id],
+        sim_time: `Local test · ${new Date().toLocaleTimeString()}`,
+        lod_tier: $("lod").value,
+        trigger: $("trigger").value,
+        needs: {hunger: Number($("hunger").value), energy: Number($("energy").value), health: 100},
+        skills: Object.fromEntries(Object.entries(profile.skills || {}).map(([skill, record]) => [skill, record.proficiency])),
+        last_action_outcome: lastOutcome,
+        perception: {
+          nearby_agents: nearbyAgents,
+          nearby_nodes: ["farming:wheat_8", "group:tree"],
+          town_stockpile: {food: Number($("food").value), wood: Number($("wood").value), stone: 12},
+          active_laws: []
+        }
+      };
+      $("decide").disabled = true;
+      showNotice("decision-notice", "Sending world state…");
+      try {
+        const result = await api("/agent/decide", {method: "POST", body: JSON.stringify(state)});
+        lastAction = result.action;
+        lastOutcome = null;
+        $("decision-result").textContent = JSON.stringify(result, null, 2);
+        showNotice("decision-notice", `Decision returned: ${result.action}`, "success");
+        await inspectAgent();
+      } catch (error) {
+        showNotice("decision-notice", error.message, "error");
+      } finally {
+        $("decide").disabled = false;
+      }
+    });
+
+    async function recordOutcome(success) {
+      if (!lastAction) {
+        showNotice("decision-notice", "Ask for a decision first.", "error");
+        return;
+      }
+      const rewards = {GATHER_FOOD: 15, GATHER_WOOD: 10, BUILD_SHELTER: 10, CRAFT_TOOLS: 10, TRADE: 10, STEAL: 20, PROPOSE_LAW: 5, SOCIALIZE: 1};
+      const reward = success ? (rewards[lastAction] || 1) : (lastAction === "STEAL" ? -35 : -10);
+      lastOutcome = {action: lastAction, reward, success};
+      showNotice("decision-notice", `Recorded ${success ? "success" : "failure"} (${reward > 0 ? "+" : ""}${reward}). Ask again to apply the Q update.`, "success");
+    }
+    $("success").addEventListener("click", () => recordOutcome(true));
+    $("failure").addEventListener("click", () => recordOutcome(false));
+    $("inspect").addEventListener("click", inspectAgent);
+
+    async function sendEvent(eventType, extras = {}) {
+      const payload = {
+        event_type: eventType,
+        observer_id: $("observer").value,
+        target_id: $("target").value,
+        day: Math.max(0, Math.floor(Date.now() / 86400000) % 10000),
+        ...extras
+      };
+      const result = await api("/agent/event", {method: "POST", body: JSON.stringify(payload)});
+      $("event-result").textContent = JSON.stringify(result, null, 2);
+      showNotice("event-notice", `${eventType.replaceAll("_", " ")} recorded.`, "success");
+      await Promise.all([refreshCharter(), inspectAgent()]);
+    }
+
+    $("theft").addEventListener("click", () => sendEvent("witnessed_theft", {event_id: randomEventId("theft")}).catch(error => showNotice("event-notice", error.message, "error")));
+    $("fair-trade").addEventListener("click", () => sendEvent("fair_trade").catch(error => showNotice("event-notice", error.message, "error")));
+    $("gossip").addEventListener("click", async () => {
+      try {
+        const result = await api("/agent/gossip", {
+          method: "POST",
+          body: JSON.stringify({
+            observer_id: $("observer").value,
+            source_id: $("target").value,
+            day: Math.max(0, Math.floor(Date.now() / 86400000) % 10000)
+          })
+        });
+        $("event-result").textContent = JSON.stringify(result, null, 2);
+        showNotice("event-notice", `Gossip changed ${result.updates.length} trust relationship(s).`, "success");
+      } catch (error) {
+        showNotice("event-notice", error.message, "error");
+      }
+    });
+    $("famine").addEventListener("click", async () => {
+      try {
+        const result = await api("/town/crisis", {
+          method: "POST",
+          body: JSON.stringify({
+            event_type: "granary_empty",
+            day: Math.max(0, Math.floor(Date.now() / 86400000) % 10000),
+            event_id: randomEventId("famine")
+          })
+        });
+        $("event-result").textContent = JSON.stringify(result, null, 2);
+        showNotice("event-notice", "Granary crisis recorded.", "success");
+        await refreshCharter();
+      } catch (error) {
+        showNotice("event-notice", error.message, "error");
+      }
+    });
+
+    $("propose-law").addEventListener("click", async () => {
+      try {
+        const result = await api("/town/charter", {
+          method: "POST",
+          body: JSON.stringify({proposed_by: $("agent").value, rule_text: $("law-text").value})
+        });
+        $("law-text").value = "";
+        showNotice("event-notice", `Proposal #${result.law_id} created.`, "success");
+        await refreshCharter();
+      } catch (error) {
+        showNotice("event-notice", error.message, "error");
+      }
+    });
+    $("refresh-laws").addEventListener("click", refreshCharter);
+    $("refresh-health").addEventListener("click", refreshHealth);
+    $("agent").addEventListener("change", inspectAgent);
+
+    populatePeople();
+    refreshHealth();
+    refreshCharter();
+  </script>
+</body>
+</html>

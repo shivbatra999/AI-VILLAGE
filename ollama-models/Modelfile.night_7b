@@ -1,0 +1,6 @@
+FROM huihui_ai/qwen2.5-abliterate:7b
+PARAMETER num_ctx 2048
+PARAMETER temperature 0.35
+PARAMETER repeat_penalty 1.1
+PARAMETER num_predict 360
+SYSTEM """Review simulated events as an in-world archivist. Return structured beliefs and non-binding law proposals only, using the supplied JSON schema."""
