@@ -1,8 +1,10 @@
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import config
 from .schemas import ActionName
 
 
@@ -27,30 +29,63 @@ DEFAULT_SKILLS = (
 )
 
 
+class DatabaseConnection:
+    def __init__(self, connection, *, postgres: bool):
+        self._connection = connection
+        self._postgres = postgres
+
+    def _prepare(self, sql: str) -> str:
+        if not self._postgres:
+            return sql
+        ignore_conflicts = "INSERT OR IGNORE" in sql
+        sql = sql.replace("INSERT OR IGNORE INTO", "INSERT INTO")
+        sql = sql.replace("MIN(", "LEAST(").replace("MAX(", "GREATEST(")
+        sql = re.sub(r"(?<!\?)\?(?!\?)", "%s", sql)
+        if ignore_conflicts:
+            sql = sql.rstrip().rstrip(";") + " ON CONFLICT DO NOTHING"
+        return sql
+
+    def execute(self, sql: str, parameters=()):
+        return self._connection.execute(self._prepare(sql), parameters)
+
+    def executemany(self, sql: str, parameters):
+        return self._connection.executemany(self._prepare(sql), parameters)
+
+
 class Database:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, database_url: str | None = None):
         self.path = path
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.database_url = database_url
+        if not database_url:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
         self.initialize()
 
     @contextmanager
     def connection(self):
-        connection = sqlite3.connect(self.path, timeout=5)
-        connection.row_factory = sqlite3.Row
+        if self.database_url:
+            import psycopg
+            from psycopg.rows import dict_row
+
+            raw_connection = psycopg.connect(self.database_url, row_factory=dict_row)
+        else:
+            raw_connection = sqlite3.connect(self.path, timeout=5)
+            raw_connection.row_factory = sqlite3.Row
+        connection = DatabaseConnection(
+            raw_connection,
+            postgres=bool(self.database_url),
+        )
         try:
             yield connection
-            connection.commit()
+            raw_connection.commit()
         except Exception:
-            connection.rollback()
+            raw_connection.rollback()
             raise
         finally:
-            connection.close()
+            raw_connection.close()
 
     def initialize(self):
         with self.connection() as connection:
-            connection.execute("PRAGMA journal_mode=WAL")
-            connection.executescript(
-                """
+            schema = """
                 CREATE TABLE IF NOT EXISTS agents(
                     id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL,
                     skills_json TEXT NOT NULL DEFAULT '{}',
@@ -109,10 +144,30 @@ class Database:
                     PRIMARY KEY(mentor_id, student_id, skill)
                 );
                 """
-            )
-            norm_columns = {
-                row["name"] for row in connection.execute("PRAGMA table_info(norm_events)")
-            }
+            if self.database_url:
+                for statement in schema.split(";"):
+                    statement = statement.strip()
+                    if statement:
+                        statement = statement.replace(
+                            "INTEGER PRIMARY KEY AUTOINCREMENT",
+                            "BIGSERIAL PRIMARY KEY",
+                        )
+                        connection.execute(statement)
+                norm_columns = {
+                    row["column_name"]
+                    for row in connection.execute(
+                        """SELECT column_name FROM information_schema.columns
+                        WHERE table_schema = current_schema() AND table_name = 'norm_events'"""
+                    )
+                }
+            else:
+                connection.execute("PRAGMA journal_mode=WAL")
+                raw_connection = connection._connection
+                raw_connection.executescript(schema)
+                norm_columns = {
+                    row["name"]
+                    for row in connection.execute("PRAGMA table_info(norm_events)")
+                }
             if "event_key" not in norm_columns:
                 connection.execute(
                     "ALTER TABLE norm_events ADD COLUMN event_key TEXT NOT NULL DEFAULT ''"
@@ -517,8 +572,11 @@ class Database:
             ).fetchone()
             if existing:
                 return existing["law_id"]
-            cursor = connection.execute(
+            connection.execute(
                 "INSERT INTO town_charter(title, rule_text, proposed_by) VALUES (?, ?, ?)",
                 ("Community proposal", rule_text, proposed_by),
             )
-            return cursor.lastrowid
+            return connection.execute(
+                "SELECT law_id FROM town_charter WHERE rule_text=?",
+                (rule_text,),
+            ).fetchone()["law_id"]

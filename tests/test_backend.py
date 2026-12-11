@@ -9,12 +9,13 @@ import pytest
 
 from cognitive_backend.main import app
 from cognitive_backend import config, inference
-from cognitive_backend.database import Database
+from cognitive_backend.database import Database, DatabaseConnection
 from cognitive_backend.inference import InferenceBusyError, OllamaRouter
 from cognitive_backend.learning import discretize_state, q_values, update_q
 from cognitive_backend.memory import retrieve_memories
 from cognitive_backend.prompt_builder import MAX_PROMPT_CHARS, build_decision_prompt
 from cognitive_backend.schemas import ActionName, ReflectionResult, WorldState
+from cognitive_backend.train import run_training_batch
 from cognitive_backend.telemetry import Telemetry
 
 
@@ -76,6 +77,28 @@ def test_database_adds_norm_event_key_to_older_schema(tmp_path: Path):
     with sqlite3.connect(path) as migrated:
         columns = {row[1] for row in migrated.execute("PRAGMA table_info(norm_events)")}
     assert "event_key" in columns
+
+
+def test_postgres_adapter_translates_sqlite_queries():
+    adapter = DatabaseConnection(object(), postgres=True)
+    assert adapter._prepare(
+        "INSERT OR IGNORE INTO skills(agent_id, skill) VALUES (?, ?)"
+    ) == "INSERT INTO skills(agent_id, skill) VALUES (%s, %s) ON CONFLICT DO NOTHING"
+    assert adapter._prepare(
+        "SELECT MIN(3.0, MAX(-1.0, trust_score + ?)) FROM social_graph"
+    ) == "SELECT LEAST(3.0, GREATEST(-1.0, trust_score + %s)) FROM social_graph"
+
+
+def test_scheduled_training_batch_updates_persistent_learning(tmp_path: Path):
+    database = Database(tmp_path / "training.db")
+    result = run_training_batch(database, rounds=2)
+
+    assert result["training_steps"] == 16
+    assert result["villagers"] == 8
+    with database.connection() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM action_events").fetchone()[0] == 16
+        assert connection.execute("SELECT SUM(visit_count) FROM q_table").fetchone()[0] == 16
+        assert connection.execute("SELECT COUNT(*) FROM memories").fetchone()[0] == 16
 
 
 def test_telemetry_writes_append_only_jsonl_and_csv(tmp_path: Path):

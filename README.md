@@ -49,27 +49,35 @@ cast charter votes using each villager's ID.
 ## Publish the browser console and API
 
 The GitHub Pages workflow publishes the interactive console at
-https://shivbatra999.github.io/AI-VILLAGE/ and attempts to enable Pages on its
-first run. If that run cannot enable Pages, set **Settings > Pages > Build and
-deployment > Source** to **GitHub Actions** in the repository settings. The
-workflow deploys on pushes to `master`.
+https://shivbatra999.github.io/AI-VILLAGE/. In repository settings, set
+**Settings > Pages > Build and deployment > Source** to **GitHub Actions**.
+The workflow deploys on pushes to `master`.
 
-GitHub Pages cannot run the Python API or store SQLite data. Deploy the API
-separately using the Render Blueprint in `render.yaml`:
+GitHub Pages cannot run the Python API. The Render Blueprint in `render.yaml`
+deploys the API on Render's free web-service plan. It uses Neon Postgres so
+learned values survive Render's sleep/restart cycles:
 
-1. Open the [Render Blueprint deploy page](https://render.com/deploy?repo=https://github.com/shivbatra999/AI-VILLAGE)
-   and confirm the service creation in your Render account.
-2. The Blueprint uses a single 512 MB web service and a 1 GB persistent disk for
-   SQLite and telemetry. Render currently lists these at about **$7.25/month**
-   before taxes or any usage beyond included allowances; check the
-   [current pricing](https://render.com/pricing) before confirming.
-3. When the API is healthy, paste its `https://<service-name>.onrender.com` base URL into
-   **Backend base URL** on the Pages console and select **Connect**.
+1. Create a free Postgres project on [Neon](https://neon.tech/) and copy its
+   pooled connection string.
+2. In GitHub, add that string as the repository Actions secret named
+   `DATABASE_URL` under **Settings > Secrets and variables > Actions**. The
+   hourly training workflow connects to Neon directly and runs one practice
+   episode for each villager. Scheduled runs skip safely until this secret is
+   configured.
+3. Open the [Render Blueprint deploy page](https://render.com/deploy?repo=https://github.com/shivbatra999/AI-VILLAGE),
+   choose the **Free** plan, and provide the same `DATABASE_URL` when prompted.
+   Render's free service sleeps after 15 idle minutes; it wakes on a request.
+4. Once Pages is enabled and both services finish deploying, enter the
+   Render `https://<service-name>.onrender.com` URL in the console's
+   **Backend base URL** field and select **Connect**.
 
-The hosted API has persistent SQLite state but runs as one service instance.
-Ollama is not deployed by this Blueprint; the API uses its learned Q-table
-fallback, so model-based decisions and nightly reflection remain unavailable
-until an inference service is configured.
+Neon's free plan currently includes 1 GB storage and 100 compute-hours per
+project per month; Render's free web service sleeps when idle and has an
+ephemeral filesystem, so Postgres—not local files—holds the learning state.
+The scheduled workflow runs hourly, not continuously, and GitHub may delay
+scheduled jobs. Training means synthetic Q-learning practice with a fixed
+reward function; it does not retrain the language model. Real in-game learning
+still requires Luanti events. Ollama/LLM reflection is not hosted by this setup.
 
 Example decision request:
 

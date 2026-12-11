@@ -26,7 +26,7 @@ from .telemetry import telemetry
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-database = Database(config.DATABASE_PATH)
+database = Database(config.DATABASE_PATH, database_url=config.DATABASE_URL)
 
 
 @asynccontextmanager
