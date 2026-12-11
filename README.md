@@ -46,6 +46,30 @@ Nightly reflection is available at `POST /reflection/nightly`; it requires both
 Ollama model tags, compresses recent experiences into villager beliefs, and can
 cast charter votes using each villager's ID.
 
+## Publish the browser console and API
+
+The GitHub Pages workflow publishes the interactive console at
+https://shivbatra999.github.io/AI-VILLAGE/. In the repository settings, set
+**Settings > Pages > Build and deployment > Source** to **GitHub Actions**.
+The workflow deploys on pushes to `master`.
+
+GitHub Pages cannot run the Python API or store SQLite data. Deploy the API
+separately using the Render Blueprint in `render.yaml`:
+
+1. Open the [Render Blueprint deploy page](https://render.com/deploy?repo=https://github.com/shivbatra999/AI-VILLAGE)
+   and confirm the service creation in your Render account.
+2. The Blueprint uses a single 512 MB web service and a 1 GB persistent disk for
+   SQLite and telemetry. Render currently lists these at about **$7.25/month**
+   before taxes or any usage beyond included allowances; check the
+   [current pricing](https://render.com/pricing) before confirming.
+3. When the API is healthy, paste its `https://<service-name>.onrender.com` base URL into
+   **Backend base URL** on the Pages console and select **Connect**.
+
+The hosted API has persistent SQLite state but runs as one service instance.
+Ollama is not deployed by this Blueprint; the API uses its learned Q-table
+fallback, so model-based decisions and nightly reflection remain unavailable
+until an inference service is configured.
+
 Example decision request:
 
 ```json

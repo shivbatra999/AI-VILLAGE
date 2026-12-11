@@ -18,13 +18,19 @@ from cognitive_backend.schemas import ActionName, ReflectionResult, WorldState
 from cognitive_backend.telemetry import Telemetry
 
 
-def api_call(method: str, path: str, *, json_body=None, params=None):
+def api_call(method: str, path: str, *, json_body=None, params=None, headers=None):
     async def send():
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
             base_url="http://test",
         ) as client:
-            return await client.request(method, path, json=json_body, params=params)
+            return await client.request(
+                method,
+                path,
+                json=json_body,
+                params=params,
+                headers=headers,
+            )
 
     return asyncio.run(send())
 
@@ -91,6 +97,20 @@ def test_local_demo_page_is_served():
     assert response.status_code == 200
     assert "AI Civilization" in response.text
     assert "Decision lab" in response.text
+
+
+def test_github_pages_origin_can_preflight_api_requests():
+    response = api_call(
+        "OPTIONS",
+        "/agent/decide",
+        headers={
+            "Origin": "https://shivbatra999.github.io",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "https://shivbatra999.github.io"
 
 
 def test_social_event_clamps_trust_and_records_memory(tmp_path: Path, monkeypatch):

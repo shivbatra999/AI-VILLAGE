@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from . import config
@@ -38,6 +39,12 @@ app = FastAPI(
     version="0.1.0",
     description="Event-driven decision, learning, and memory API for the Luanti sandbox.",
     lifespan=lifespan,
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(config.CORS_ORIGINS),
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 

@@ -10,6 +10,14 @@ OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
 DAY_MODEL = os.getenv("OLLAMA_DAY_MODEL", "village-day-3b")
 NIGHT_MODEL = os.getenv("OLLAMA_NIGHT_MODEL", "village-night-7b")
 OLLAMA_TIMEOUT_SECONDS = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "12"))
+CORS_ORIGINS = tuple(
+    origin.strip()
+    for origin in os.getenv(
+        "CIVILIZATION_CORS_ORIGINS",
+        "https://shivbatra999.github.io",
+    ).split(",")
+    if origin.strip()
+)
 MAX_CONTEXT_TOKENS = 2048
 Q_ALPHA = 0.15
 Q_GAMMA = 0.9

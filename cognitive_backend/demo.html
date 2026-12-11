@@ -82,9 +82,9 @@
   <main>
     <header>
       <div class="header-copy">
-        <div class="eyebrow">Local simulation console</div>
+        <div class="eyebrow">AI villager simulator</div>
         <h1>AI Civilization</h1>
-        <p>Exercise villager decisions, learning, trust, gossip, crises, and charter votes. This console talks only to the local backend.</p>
+        <p>Exercise villager decisions, learning, trust, gossip, crises, and charter votes. Connect a local or hosted backend to run the simulation.</p>
       </div>
       <div class="status"><span id="api-dot" class="dot"></span><span id="api-status">Checking backend…</span></div>
     </header>
@@ -191,8 +191,15 @@
 
         <section class="panel">
           <div class="panel-head">
-            <div><h2>Runtime status</h2><p>Local backend and optional model connection.</p></div>
+            <div><h2>Runtime status</h2><p>Connect a local or hosted backend. Ollama is optional.</p></div>
           </div>
+          <label>Backend base URL
+            <div class="inline">
+              <input id="api-base" type="url" inputmode="url" placeholder="Leave blank for the same-origin local API">
+              <button id="connect-api" class="small">Connect</button>
+            </div>
+          </label>
+          <div class="notice">For the hosted GitHub Pages console, enter your deployed HTTPS API URL.</div>
           <div class="mini-grid">
             <div class="metric"><span>API</span><strong id="metric-api">—</strong></div>
             <div class="metric"><span>Ollama</span><strong id="metric-ollama">—</strong></div>
@@ -210,10 +217,11 @@
         </section>
       </aside>
     </div>
-    <div class="footer">Local-only demo · No Ollama model is required for background decisions or API testing.</div>
+    <div class="footer">The API stores simulation state on its backend. Without Ollama, decisions use the learned Q-table fallback.</div>
   </main>
   <script>
     const $ = (id) => document.getElementById(id);
+    const API_BASE_STORAGE_KEY = "ai-civilization-api-base";
     const names = {
       villager_01: "Maren", villager_02: "Kael", villager_03: "Sera", villager_04: "Oren",
       villager_05: "Lio", villager_06: "Tamsin", villager_07: "Niko", villager_08: "Veya"
@@ -221,8 +229,24 @@
     let lastAction = null;
     let lastOutcome = null;
 
+    function normalizeApiBase(value) {
+      const base = value.trim();
+      if (!base) return "";
+      const url = new URL(base);
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        throw new Error("Backend URL must use HTTP or HTTPS.");
+      }
+      if (location.protocol === "https:" && url.protocol !== "https:") {
+        throw new Error("The hosted console requires an HTTPS backend URL.");
+      }
+      if (url.pathname !== "/" || url.search || url.hash) {
+        throw new Error("Enter the backend origin only, without a path or query.");
+      }
+      return url.origin;
+    }
+
     async function api(path, options = {}) {
-      const response = await fetch(path, {
+      const response = await fetch(`${normalizeApiBase($("api-base").value)}${path}`, {
         ...options,
         headers: {"Content-Type": "application/json", ...(options.headers || {})}
       });
@@ -457,7 +481,23 @@
     $("refresh-laws").addEventListener("click", refreshCharter);
     $("refresh-health").addEventListener("click", refreshHealth);
     $("agent").addEventListener("change", inspectAgent);
+    $("connect-api").addEventListener("click", async () => {
+      try {
+        const base = normalizeApiBase($("api-base").value);
+        $("api-base").value = base;
+        if (base) {
+          localStorage.setItem(API_BASE_STORAGE_KEY, base);
+        } else {
+          localStorage.removeItem(API_BASE_STORAGE_KEY);
+        }
+        await Promise.all([refreshHealth(), refreshCharter()]);
+      } catch (error) {
+        showNotice("decision-notice", error.message, "error");
+      }
+    });
 
+    const queryApiBase = new URLSearchParams(location.search).get("api");
+    $("api-base").value = queryApiBase || localStorage.getItem(API_BASE_STORAGE_KEY) || "";
     populatePeople();
     refreshHealth();
     refreshCharter();
