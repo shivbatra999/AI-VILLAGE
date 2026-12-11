@@ -49,9 +49,10 @@ cast charter votes using each villager's ID.
 ## Publish the browser console and API
 
 The GitHub Pages workflow publishes the interactive console at
-https://shivbatra999.github.io/AI-VILLAGE/. In the repository settings, set
-**Settings > Pages > Build and deployment > Source** to **GitHub Actions**.
-The workflow deploys on pushes to `master`.
+https://shivbatra999.github.io/AI-VILLAGE/ and attempts to enable Pages on its
+first run. If that run cannot enable Pages, set **Settings > Pages > Build and
+deployment > Source** to **GitHub Actions** in the repository settings. The
+workflow deploys on pushes to `master`.
 
 GitHub Pages cannot run the Python API or store SQLite data. Deploy the API
 separately using the Render Blueprint in `render.yaml`:
